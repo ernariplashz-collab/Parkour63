@@ -1,0 +1,33 @@
+name: Build Parkour APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project and set icon
+        run: |
+          unzip -o "*.zip" -d project
+          if [ -f "icon.png" ]; then
+            RES_DIR=$(find project -type d -path "*/app/src/main/res" | head -n 1)
+            mkdir -p "$RES_DIR/drawable"
+            cp icon.png "$RES_DIR/drawable/custom_icon.png"
+            find project -name "AndroidManifest.xml" -exec sed -i 's|android:icon="[^"]*"|android:icon="@drawable/custom_icon"|g' {} +
+            find project -name "AndroidManifest.xml" -exec sed -i 's|android:roundIcon="[^"]*"|android:roundIcon="@drawable/custom_icon"|g' {} +
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Debug APK
+        run: |
+          SETTINGS_PATH=$(find project -name "settings.gradle*" | head -n 1)
+          PROJECT_DIR=$(dirname "$SETTINGS_PATH")
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parkour-apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
+          
